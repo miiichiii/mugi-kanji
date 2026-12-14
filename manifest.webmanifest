@@ -1,0 +1,20 @@
+{
+  "name": "むぎの漢字たんけん",
+  "short_name": "むぎの漢字",
+  "lang": "ja",
+  "id": "./",
+  "scope": "./",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "theme_color": "#a0e3ed",
+  "background_color": "#fff9eb",
+  "icons": [
+    {
+      "src": "./icon-1024.png",
+      "sizes": "1024x1024",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
