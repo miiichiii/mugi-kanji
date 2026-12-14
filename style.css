@@ -236,7 +236,18 @@ canvas,#ghost{width:100%;height:100%;position:absolute;top:0;left:0;z-index:1}
   *,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 }
 .letterbar small{display:flex;align-items:center;gap:5px;white-space:nowrap}
+.traceCredit{color:#076f63;font-size:11px;font-weight:800;text-decoration:underline;text-underline-offset:2px;white-space:normal}
+.traceCredit:focus-visible{outline:3px solid #226ab6;outline-offset:2px;border-radius:3px}
 .miniGuide{width:37px;height:37px;display:block;animation:pop .28s ease-out}
 .meter span{white-space:nowrap}
 @media(max-width:350px){.miniGuide{width:27px;height:27px}.letterbar{gap:5px}.letterbar button{width:40px}.meter b{font-size:11px}}
 
+/* Stroke-by-stroke tracing: the template is vector data, never a font glyph. */
+#traceGuide{z-index:1;pointer-events:none}
+#ghost[hidden],#traceGuide[hidden]{display:none}
+#ink.trace-miss{filter:sepia(1) saturate(3) hue-rotate(315deg)}
+.tools.modes{align-items:stretch}
+.tools.modes button{min-height:54px;font-size:12px}
+.tools .mode{font-size:12px}
+.tools .mode.active{background:#d9f7ec;color:#036d64;border-color:#1cad93;box-shadow:inset 0 0 0 1px #1cad93}
+@media(max-width:350px){.tools.modes button{font-size:11px;letter-spacing:-.03em}}
