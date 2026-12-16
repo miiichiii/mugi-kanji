@@ -2,7 +2,7 @@
 
 // Bump this suffix for each public release.  The complete shell is installed
 // as one cache generation so an active game never starts with a partial shell.
-const CACHE = 'mugi-kanji-pages-v3';
+const CACHE = 'mugi-kanji-pages-v4';
 const ROOT = new URL('./', self.registration.scope);
 const FILES = [
   './',
@@ -12,6 +12,7 @@ const FILES = [
   './art.js',
   './bank.js',
   './strokes.js',
+  './free-judge.js',
   './strokes-license.txt',
   './mugi.png',
   './mugi-win.png',

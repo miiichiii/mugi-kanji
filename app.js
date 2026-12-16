@@ -244,7 +244,7 @@
   function resetQuestion(resume=false){
     const q=question();
     game.review=!!data.hard[q.id]; game.wrong=false; game.phase='answer'; game.trace=false; game.model=false;
-    game.tracePending=null; game.cancelTracePending=null;
+    game.pending=null; game.cancelPending=null; game.verdicts=null;
     if(q.type==='write'){
       const stored=resume && data.ink?.id===q.id?data.ink:null;
       game.pages=Array.isArray(stored?.pages)&&stored.pages.length===Array.from(q.answer).length?stored.pages:Array.from(q.answer,()=>[]);
@@ -259,7 +259,7 @@
   function checkpoint(){
     if(game?.mode!=='trail'||question()?.type!=='write') return;
     const hasFree=game.pages.some(p=>p.length), hasTrace=game.tracePages?.some(p=>p.length);
-    // Pending ink is deliberately excluded: only a judged stroke is progress.
+    // Never store pending ink or verdicts. A resumed answer needs a new submission.
     data.ink=hasFree||hasTrace||game.trace?{id:question().id,pages:game.pages,tracePages:game.tracePages,page:game.page,trace:!!game.trace}:null;
     save();
   }
@@ -294,7 +294,14 @@
         ${w?comparing?comparison():desk():quiz(q)}
       </div></div>`;
     if(w && !comparing) attachPad();
-    else if(comparing) document.querySelectorAll('.mine').forEach((c,i)=>paint(c,game.pages[i]));
+    else if(comparing) {
+      document.querySelectorAll('.mine').forEach((c,i)=>paint(c,game.pages[i]));
+      document.querySelectorAll('.reference').forEach((c,i)=>{
+        const template=templatesFor(i);
+        if(template?.length)paintGuide(c,template,(game.verdicts[i].stroke||0)-1,true);
+        else c.replaceWith(c.textContent);
+      });
+    }
     else if(q.type==='read') {
       $('#kana').addEventListener('keydown',e=>{
         if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229){ e.preventDefault(); checkReading(); }
@@ -306,7 +313,7 @@
     return `<div class="letterbar"></div>
       <div class="pad gridpaper"><span id="ghost"></span><canvas id="traceGuide" aria-hidden="true"></canvas><canvas id="ink" aria-label="指で一文字を書くところ"></canvas></div>
       <div class="tools modes">${btn('undo',I('undo')+'もどす')}${btn('clear',I('clear')+'けす')}${btn('free',I('pencil')+'自由に書く','mode')}${btn('model',I('book')+'お手本','mode')}${btn('trace',I('trace')+'なぞる（判定）','mode')}</div>
-      <div class="actions">${btn('skip',I('flag')+'あとで','quiet')}${btn('compare','くらべる','primary','','id="compare" disabled')}</div>`;
+      <div class="actions">${btn('skip',I('flag')+'あとで','quiet')}${btn('compare','判定する','primary','','id="compare" disabled')}</div>`;
   }
   function templatesFor(page=game.page){
     const ch=Array.from(question().answer)[page];
@@ -319,12 +326,12 @@
     // Exact equality makes an accidental extra line unable to pass a letter.
     return !!template&&lines.length===template.length;
   }
-  function cancelTracePending(){ game?.cancelTracePending?.(); }
+  function cancelPending(){ game?.cancelPending?.(); }
   function syncDesk(){
     const {page,pages,trace,model}=game, chars=Array.from(question().answer), active=activePages();
     const available=traceAvailable();
     $('.letterbar').innerHTML=`<small>${trace?'<span class="miniGuide">'+dog()+'</span>なぞる（１画ずつ） <a class="traceCredit" href="strokes-license.txt">KanjiVGの字形データ</a>':model?'<span class="miniGuide">'+dog()+'</span>お手本':pages.length===1?'自由に書こう':(page+1)+'文字目'}</small>`+
-      join(chars,(ch,j)=>btn('page:'+j,trace?(pageDone(j)?I('check'):j+1):(model?esc(ch):pages[j].length?I('check'):j+1),j===page?'chosen':'',(j+1)+'文字目'));
+      join(chars,(ch,j)=>btn('page:'+j,trace?(pageDone(j)?I('check'):j+1):(model?esc(ch):pages[j].length?I('pencil'):j+1),j===page?'chosen':'',(j+1)+'文字目'));
     $('#ghost').textContent=!trace&&model?chars[page]:'';
     $('#ghost').hidden=trace||!model;
     const traceButton=$('[data-go="trace"]');
@@ -332,6 +339,9 @@
     traceButton.classList.toggle('active',trace);
     traceButton.disabled=!available;
     traceButton.title=available?'':'この字形のなぞりデータは、まだありません';
+    const modelButton=$('[data-go="model"]');
+    modelButton.setAttribute('aria-pressed',model);
+    modelButton.classList.toggle('active',model);
     const freeButton=$('[data-go="free"]');
     freeButton.setAttribute('aria-pressed',!trace&&!model);
     freeButton.classList.toggle('active',!trace&&!model);
@@ -341,13 +351,13 @@
     const done=trace&&pageDone();
     const next=trace&&chars.some((_,i)=>i!==page&&!pageDone(i));
     const action=trace?(done?(next?'traceNext':'traceDone'):'traceWait'):'compare';
-    const label=trace?(done?(next?'つぎの字':'できた'):'この１画をなぞろう'):(pages.some((p,i)=>i!==page&&!p.length)&&pages.length>1?'つぎの字':'くらべる');
+    const label=trace?(done?(next?'つぎの字':'できた'):'この１画をなぞろう'):(pages.length>1&&pages.some(p=>!p.length)?'つぎの字':'判定する');
     $('#compare').dataset.go=action;
     $('#compare').disabled=trace?!done:empty;
     $('#compare').innerHTML=label+I('next');
   }
   // Ink is stored as normalized coordinates, never a screenshot or device pixels.
-  function paint(canvas,strokes,pending=null){
+  function paint(canvas,strokes,pending=null,trace=false){
     const w=Math.round(canvas.getBoundingClientRect().width*Math.min(3,window.devicePixelRatio||1));
     if(!w) return;
     if(canvas.width!==w || canvas.height!==w){canvas.width=w;canvas.height=w}
@@ -368,9 +378,9 @@
     }
     for(const line of strokes)linePath(line,'#233f4d');
     // This is only a visual preview. Trace progress is stored after judging.
-    linePath(pending,'#087b6e');
+    linePath(pending,trace?'#087b6e':'#233f4d');
   }
-  function paintGuide(canvas,templates,active){
+  function paintGuide(canvas,templates,active,review=false){
     if(!canvas||!templates)return;
     const w=Math.round(canvas.getBoundingClientRect().width*Math.min(3,window.devicePixelRatio||1));
     if(!w)return;
@@ -380,7 +390,9 @@
       if(!line?.length)return;
       const on=i===active;ctx.beginPath();ctx.moveTo(...line[0]);
       for(let j=1;j<line.length;j++)ctx.lineTo(...line[j]);
-      ctx.lineCap=ctx.lineJoin='round';ctx.lineWidth=on?31:20;ctx.strokeStyle=on?'#18a994':'#bcded5';ctx.globalAlpha=on?1:.72;ctx.stroke();
+      ctx.lineCap=ctx.lineJoin='round';ctx.lineWidth=on?31:20;
+      ctx.strokeStyle=review?(on?'#cf581c':'#037c70'):(on?'#18a994':'#bcded5');
+      ctx.globalAlpha=review||on?1:.72;ctx.stroke();
       if(on){
         ctx.globalAlpha=1;ctx.fillStyle='#f7c840';ctx.beginPath();ctx.arc(line[0][0],line[0][1],30,0,Math.PI*2);ctx.fill();
         const tip=line[Math.min(2,line.length-1)], dx=tip[0]-line[0][0],dy=tip[1]-line[0][1],len=Math.hypot(dx,dy)||1;
@@ -392,7 +404,7 @@
   function drawCurrent(){
     if(!$('#ink'))return;
     const accepted=activePages()[game.page];
-    paint($('#ink'),accepted,game.trace?game.tracePending:null);
+    paint($('#ink'),accepted,game.pending,game.trace);
     const guide=$('#traceGuide');
     guide.hidden=!game.trace;
     if(game.trace)paintGuide(guide,templatesFor(),accepted.length);
@@ -407,28 +419,26 @@
       if(!prev||Math.hypot(x-prev[0],y-prev[1])>2)stroke.push([x,y]);
     }
     function redraw(){if(!raf)raf=requestAnimationFrame(()=>{raf=null;if(pad.isConnected&&$('#ink')===pad)drawCurrent()})}
-    function abandonTrace(){
+    function abandon(){
       if(pointer!==null){try{if(pad.hasPointerCapture(pointer))pad.releasePointerCapture(pointer)}catch(_){} pointer=null;}
-      if(game?.tracePending){game.tracePending=null;drawCurrent();syncDesk();}
+      if(game?.pending){game.pending=null;drawCurrent();syncDesk();}
     }
-    // Controls call this before changing letter or mode, so an incomplete trace
-    // can never be judged against a different template.
-    game.cancelTracePending=abandonTrace;
+    // Neither mode commits a line before pointerup, even if a second finger
+    // changes the letter or mode, or triggers a checkpoint mid-stroke.
+    game.cancelPending=abandon;
     function finish(e){
-      if(pointer!==e.pointerId)return;
+      if(pointer!==e.pointerId||!pad.isConnected)return;
       const canceled=e.type==='pointercancel'||e.type==='lostpointercapture';
       if(e.type==='pointerup')add(e);
       pointer=null;
+      game.pending=null;
       if(canceled){
-        if(game.trace)game.tracePending=null;
-        else activePages()[game.page].pop();
         drawCurrent();syncDesk();checkpoint();return;
       }
       if(game.trace){
         const accepted=game.tracePages[game.page];
         const template=templatesFor()?.[accepted.length];
         const ok=!!template&&!!strokes?.judgeStroke?.(stroke,template,true);
-        game.tracePending=null;
         if(ok){
           // Commit only after the exact next template has passed its judge.
           accepted.push(stroke);sound('soft');drawCurrent();syncDesk();checkpoint();
@@ -440,7 +450,7 @@
           // The delayed work is visual-only and bound to this original pad.
           setTimeout(()=>{if(pad.isConnected&&$('#ink')===pad)pad.classList.remove('trace-miss')},650);
         }
-      }else{drawCurrent();syncDesk();checkpoint()}
+      }else{game.pages[game.page].push(stroke);drawCurrent();syncDesk();checkpoint()}
     }
     function move(e){
       if(pointer!==e.pointerId)return;
@@ -450,28 +460,80 @@
     pad.onpointerdown=e=>{
       if(pointer!==null||e.button!==0||!e.isPrimary||game.trace&&pageDone())return;
       e.preventDefault();rect=pad.getBoundingClientRect();pointer=e.pointerId;pad.setPointerCapture(pointer);
-      stroke=[];
-      if(game.trace)game.tracePending=stroke;
-      else activePages()[game.page].push(stroke);
+      game.pending=stroke=[];
+      $('#compare').disabled=true;
       add(e);drawCurrent();
     };
     pad.onpointermove=move;pad.onpointerup=finish;pad.onpointercancel=finish;pad.onlostpointercapture=finish;
     pad.oncontextmenu=e=>e.preventDefault();
   }
+  function assessLetter(ch,lines){
+    // A missing script, template or incomplete verdict must never award credit.
+    try {
+      const v=window.MugiFreeJudge?.assess(ch,lines);
+      if(v?.ok===true&&v.reason==='ok'&&v.actual===lines.length&&
+         v.expected===v.actual&&v.expected===strokes?.get(ch)?.length)return v;
+      if(v?.ok===false&&['empty','short','count','direction','order','shape'].includes(v.reason))return v;
+    }catch(_){}
+    return {ok:false,reason:'unavailable',stroke:null};
+  }
+  function freePassed(){
+    return game.phase==='compare'&&!game.trace&&!game.pending&&
+      game.verdicts?.length===Array.from(question().answer).length&&
+      game.verdicts.every((v,i)=>v.ok&&v.actual===game.pages[i].length);
+  }
+  function submitWriting(){
+    if(game?.phase!=='answer'||game.trace||game.pending||question().type!=='write')return;
+    const missing=game.pages.findIndex(p=>!p.length);
+    if(missing>=0){
+      game.page=missing;drawCurrent();syncDesk();checkpoint();return;
+    }
+    game.verdicts=Array.from(question().answer,(ch,i)=>assessLetter(ch,game.pages[i]));
+    if(game.verdicts.some(v=>!v.ok&&v.reason!=='unavailable')){
+      game.wrong=true;mark(true);
+    }
+    game.phase='compare';game.model=false;game.cancelPending=null;
+    lesson();
+  }
+  function hint({reason,stroke,expected,actual}){
+    const line=stroke?stroke+'画目':'線';
+    switch(reason){
+      case 'empty':return '字を書いてね';
+      case 'short':return stroke?line+'を長く':'大きく書こう';
+      case 'count':return actual<expected?'あと'+(expected-actual)+'画だよ':(actual-expected)+'画 多いよ';
+      case 'direction':return line+'の向きを見て';
+      case 'order':return stroke?line+'の順番を見て':'書き順を見て';
+      case 'shape':return stroke?line+'の形を見て':'線の場所と長さを見て';
+      default:return 'あとで試してね';
+    }
+  }
   function comparison(){
-    const q=question();
-    return `<div class="compareTitle">お手本とくらべよう！ 字をおすと書き直せるよ</div>
-      <div class="pairs" style="--n:${game.pages.length}"><div class="pair labels"><span>じぶん</span><span>お手本</span></div>
-      ${join(Array.from(q.answer),(ch,i)=>`<div class="pair">${btn('redo:'+i,'<canvas class="mine"></canvas>'+I('pencil'),'gridpaper redo',(i+1)+'文字目を書き直す')}<div class="gridpaper glyph">${ch}</div></div>`)}
+    const ok=freePassed(), unavailable=game.verdicts.some(v=>v.reason==='unavailable');
+    const title=ok?'やったね！ 全部正解！':unavailable?'判定できない字があるよ':'おしい！ もう一度書こう';
+    const n=game.pages.length;
+    return `<div class="compareTitle ${ok?'correct':''}" role="status">${dog(ok)}${title}</div>
+      <div class="pairs ${n===1?'solo':''}" style="--n:${n}">
+        <div class="pair labels"><span>じぶん</span><span>お手本</span><span>判定</span></div>
+        ${join(Array.from(question().answer),(ch,i)=>{
+          const v=game.verdicts[i], label=(i+1)+'字目';
+          const keep=v.reason==='unavailable';
+          const action=(n===1?'':label+(keep?'に':'を'))+(keep?'もどる':'書き直す');
+          const verdict=v.ok?`<div class="verdict correct">${I('check')}${label} 正解！</div>`:
+            btn('redo:'+i,`<b>${I('pencil')}${action}</b><span>${esc(hint(v))}</span>`,'verdict redo');
+          return `<div class="pair">
+            <div class="gridpaper"><canvas class="mine" aria-label="${label}に書いた字"></canvas></div>
+            <div class="gridpaper glyph"><canvas class="reference" aria-label="お手本：${esc(ch)}">${esc(ch)}</canvas></div>
+            ${verdict}</div>`;
+        })}
       </div>
-      <div class="actions">${btn('rewrite',I('repeat')+'ぜんぶ書き直す','secondary')}${btn('pass',I('check')+'できた','primary')}</div>
-      ${btn('skip',I('flag')+'あとで練習する','quiet')}`;
+      <div class="actions">${n>1||ok||unavailable?btn('rewrite',I('repeat')+(n===1?'書き直す':'ぜんぶ書き直す'),'secondary'):''}
+      ${ok?btn('pass','つぎへ'+I('next'),'primary'):btn('skip',I('flag')+'あとで','quiet')}</div>`;
   }
   function rewrite(index){
     if(game.phase!=='compare')return;
-    game.phase='answer';game.trace=false;game.model=false;
     if(index==null)game.pages=game.pages.map(()=>[]);
-    else game.pages[index]=[];
+    else if(game.verdicts[index].reason!=='unavailable')game.pages[index]=[];
+    game.phase='answer';game.trace=false;game.model=false;game.verdicts=null;
     game.page=index??0;
     checkpoint();lesson();
   }
@@ -513,12 +575,12 @@
     $('#feedback').scrollIntoView({block:'nearest'});
   }
   function advance(passed){
+    if(!game||game.phase==='finish')return;
     const q=question(), g=game;
     if(passed){
-      // Free writing still requires comparison. Tracing may advance only after
-      // every character has exactly its full set of accepted template strokes.
-      const traced=q.type==='write'&&g.trace&&!g.tracePending&&Array.from(q.answer).every((_,j)=>pageDone(j));
-      if(q.type==='write'&&g.phase!=='compare'&&!traced||q.type!=='write'&&g.phase!=='ok')return;
+      // The results screen alone is not a pass. Tracing has a separate gate.
+      const traced=q.type==='write'&&g.phase==='answer'&&g.trace&&!g.pending&&Array.from(q.answer).every((_,j)=>pageDone(j));
+      if(q.type==='write'?(!traced&&!freePassed()):g.phase!=='ok')return;
       data.done[q.id]=(data.done[q.id]||0)+1;
       if(g.review&&!g.wrong)delete data.hard[q.id];
       g.chain++;
@@ -597,35 +659,30 @@
       case 'mix':mix();break;
       case 'try':start(stones[i],'try',i);break;
       case 'flag':mark(!data.hard[question().id]);toast(data.hard[question().id]?'にがてに入れたよ':'旗をはずしたよ');break;
-      case 'quit':cancelTracePending();quit();break;
-      case 'model':cancelTracePending();game.model=!game.model;if(game.model)game.trace=false;syncDesk();drawCurrent();checkpoint();break;
-      case 'free':cancelTracePending();game.trace=false;game.model=false;syncDesk();drawCurrent();checkpoint();break;
+      case 'quit':cancelPending();quit();break;
+      case 'model':cancelPending();game.model=!game.model;if(game.model)game.trace=false;syncDesk();drawCurrent();checkpoint();break;
+      case 'free':cancelPending();game.trace=false;game.model=false;syncDesk();drawCurrent();checkpoint();break;
       case 'trace':
         if(!traceAvailable()){toast('この字のなぞりデータは、まだありません');break}
-        cancelTracePending();game.trace=!game.trace;game.model=false;syncDesk();drawCurrent();checkpoint();break;
+        cancelPending();game.trace=!game.trace;game.model=false;syncDesk();drawCurrent();checkpoint();break;
       case 'undo':case 'clear':case 'page':
-        cancelTracePending();
+        cancelPending();
         if(action==='undo')activePages()[game.page].pop();
         else if(action==='clear')activePages()[game.page]=[];
         else game.page=i;
         drawCurrent();syncDesk();checkpoint();break;
       case 'traceWait':toast('黄色の丸から、１画ずつなぞろう');break;
       case 'traceNext':{
-        cancelTracePending();
+        cancelPending();
         const next=Array.from(question().answer).findIndex((_,j)=>j!==game.page&&!pageDone(j));
         if(next>=0){game.page=next;drawCurrent();syncDesk();checkpoint()}
         break;
       }
       case 'traceDone':
-        cancelTracePending();
-        if(!game.tracePending&&Array.from(question().answer).every((_,j)=>pageDone(j)))advance(true);
+        cancelPending();
+        if(!game.pending&&Array.from(question().answer).every((_,j)=>pageDone(j)))advance(true);
         break;
-      case 'compare':{
-        const missing=game.pages.findIndex(p=>!p.length);
-        if(missing>=0){game.page=missing;drawCurrent();syncDesk();checkpoint()}
-        else {game.phase='compare';lesson()}
-        break;
-      }
+      case 'compare':submitWriting();break;
       case 'redo':rewrite(i);break;
       case 'rewrite':rewrite();break;
       case 'restart':
@@ -639,7 +696,7 @@
       case 'choice':feedback(question().options[i]===question().answer,i);break;
       case 'reveal':feedback(false,-1,true);break;
       case 'pass':advance(true);break;
-      case 'skip':advance(false);break;
+      case 'skip':cancelPending();advance(false);break;
       case 'repeat':start(game.qs,'again',game.index);break;
       case 'continue':
         if(game.mode==='trail'&&game.skips)start(game.qs,'trail',game.index);

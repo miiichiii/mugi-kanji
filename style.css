@@ -174,16 +174,32 @@ canvas,#ghost{width:100%;height:100%;position:absolute;top:0;left:0;z-index:1}
 .tools{width:100%;gap:6px;margin:3px 0}
 .tools button{flex:1;min-height:49px;flex-direction:column;gap:2px;color:#365b5b;font-size:13px}
 .actions .quiet{min-width:24%}
-.compareTitle{color:#087e70;text-align:center;font-size:clamp(12px,3.9vw,16px)}
-.redo .ico{position:absolute;z-index:2;bottom:-3px;right:-4px;background:#dcf6e9;color:#037c70;border-radius:50%;padding:3px;width:20px;height:20px}
+/* Submitted free writing: keep the hint next to the letter it belongs to. */
+.compare .lessonbody{gap:6px}
+.compare .prompt{font-size:clamp(18px,5.4vw,26px);line-height:1.35;text-align:center}
+.compareTitle{display:flex;align-items:center;gap:6px;color:#934910;font-size:clamp(16px,4.7vw,21px)}
+.compareTitle .dog{width:42px;height:42px}
+.compare .correct{color:#067669}
 .compare .actions .secondary{font-size:clamp(14px,4vw,17px);white-space:nowrap}
 .compare .actions .secondary .ico{width:17px}
-.pairs{display:flex;flex-direction:column;gap:7px;--sq:min(41vw,204px,max(64px,calc((100vh - 334px - var(--safe) - var(--base)) / var(--n))))}
-.pair{display:flex;gap:18px;text-align:center}
-.pair>*{width:var(--sq)}
+.pairs{width:100%;display:grid;gap:7px;--vh:100vh;
+  --sq:min(24vw,125px,max(62px,calc((var(--vh) - 288px - var(--safe) - var(--base)) / var(--n))))}
+@supports(height:100dvh){.pairs{--vh:100dvh}}
+.pair{display:grid;grid-template-columns:var(--sq) var(--sq) 1fr;align-items:center;gap:7px;text-align:center}
 .pair .gridpaper{height:var(--sq)}
 .glyph{font-size:calc(var(--sq) * .84);color:#037c70}
 .labels{font-size:13px;color:var(--sub)}
+.verdict{display:flex;align-items:center;justify-content:center;gap:3px;min-height:54px;border-radius:14px;
+  background:#dcf6e9;font-size:clamp(13px,3.6vw,16px)}
+.verdict .ico{width:16px;height:16px}
+.redo{flex-direction:column;background:#ffebc1;color:#803e0c;box-shadow:0 3px #e4ac61;padding:4px 1px}
+.redo b{display:flex;align-items:center;gap:3px}
+.redo span{font-size:clamp(12px,3.4vw,15px);color:#684322}
+.solo{--sq:min(42vw,214px);gap:5px}
+.solo .pair{grid-template-columns:repeat(2,var(--sq));justify-content:space-evenly;row-gap:14px}
+.solo .labels span:last-child{display:none}
+.solo .verdict{grid-column:1/-1;font-size:17px}
+.solo .redo span{font-size:15px}
 /* Reading and choices */
 .instruction{color:var(--sub);font-size:16px;margin-top:10px}
 .compound .prompt{font-size:39px}
