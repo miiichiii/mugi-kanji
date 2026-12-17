@@ -40,7 +40,7 @@ const Art = (() => {
     ['ざくろ石','ざくろいし','くだもののザクロのつぶに、よくにた赤い石。みどり色のなかまもいるよ。',348],
     ['ほたる石','ほたるいし','むらさき、みどり、青。とくべつな光をあてると、ほたるみたいに光るものもあるよ。',151],
     ['アクアマリン','あくあまりん','名前のいみは「海の水」。海みたいな水色だけど、みどりのエメラルドと同じなかまだよ。',204],
-    ['トパーズ','とぱーず','黄色だけじゃないよ。青やピンク、色のないトパーズもあるんだ。',28],
+    ['トパーズ','とぱーず','黄色だけじゃないよ。青やピンク、色のないトパーズもあるんだ。',46],
     ['ローズクォーツ','ろーずくぉーつ','バラの花みたいなピンクの水晶（すいしょう）。ローズは英語でバラのことだよ。',326],
     ['エメラルド','えめらるど','あざやかなみどり色。六角形のはしらみたいに、にょきっと育つよ。',163],
     ['サファイア','さふぁいあ','とてもかたい石。青だけじゃなくて、黄色やピンクのサファイアもあるよ。',226],
@@ -54,9 +54,16 @@ const Art = (() => {
       body=`<path d="M7 20L32 7l25 13v28L32 60 7 48z" fill="${c(51)}"/><path d="M7 20L32 7l25 13-25 12z" fill="${c(76)}"/><path d="M32 32l25-12v28L32 60z" fill="${c(39,-7)}"/><path d="M14 28l13 7v15l-13-6z" fill="${c(63)}"/><path d="M7 20l25 12 25-12M32 32v28" fill="none" stroke="${c(90)}" stroke-width="2"/>`;
     } else if ([3,7,9,10,11].includes(n)) {
       body=`<path d="M4 24L16 9h32l12 15-28 34z" fill="${c(55)}"/><path d="M4 24L16 9h32l12 15z" fill="${c(75)}"/><path d="M4 24h16l12 34zm56 0H44L32 58z" fill="${c(42,9)}"/><path d="M20 24L32 9l12 15-12 34z" fill="${c(67,-5)}"/><path d="M4 24h56M16 9l4 15 12-15 12 15 4-15" stroke="${c(90)}" fill="none" stroke-width="2"/>`;
+    } else if (n===6) {
+      // Topaz: a stable square-cut stone, so it stays crisp at every display size.
+      body=`<path d="M10 10h44v44H10z" fill="${c(53)}"/>
+        <path d="M10 10h44L43 21H21z" fill="${c(78)}"/><path d="M10 10l11 11v22L10 54z" fill="${c(63)}"/>
+        <path d="M54 10L43 21v22l11 11z" fill="${c(39,-8)}"/><path d="M10 54h44L43 43H21z" fill="${c(45,5)}"/>
+        <path d="M21 21h22v22H21z" fill="${c(61)}"/><path d="M21 21l11 11 11-11M21 43l11-11 11 11M21 21l11 11-11 11m22-22L32 32l11 11" fill="none" stroke="${c(88)}" stroke-width="1.35"/>
+        <path d="M17 16h15l-9 9h-6z" fill="white" opacity=".64" stroke="none"/>`;
     } else {
       const xtal=(x,y,r,s)=>`<g transform="translate(${x} ${y}) rotate(${r}) scale(${s})"><path d="M-13 0l-1-37L0-54l14 17-2 37-12 4z" fill="${c(54)}"/><path d="M0 4v-58l14 17-2 37z" fill="${c(39,12)}"/><path d="M-14-37L0-54l14 17-14 6z" fill="${c(85)}"/><path d="M0-54l6 19-4 36-6 1-3-36z" fill="${c(72)}"/><path d="M-11-35l6 3 1 22z" fill="${c(94)}"/></g>`;
-      body=xtal(24,55,-26,.72)+xtal(31,55,n===6?-6:6,.97)+xtal(42,56,31,.56);
+      body=xtal(24,55,-26,.72)+xtal(31,55,6,.97)+xtal(42,56,31,.56);
     }
     return `<svg class="jewel" viewBox="0 0 64 64" aria-hidden="true"><g stroke="${c(31,7)}" stroke-width="3" stroke-linejoin="round" style="paint-order:stroke">${body.replace(/<path d=/g,'<path style="paint-order:stroke" d=').replace(/"\/>/g,'" />')}</g><path d="M19 10q0 10-10 10 10 1 10 10 1-9 10-10-9 0-10-10" fill="white"/></svg>`;
   }

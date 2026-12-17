@@ -181,6 +181,7 @@ canvas,#ghost{width:100%;height:100%;position:absolute;top:0;left:0;z-index:1}
 .compareTitle .dog{width:42px;height:42px}
 .compare .correct{color:#067669}
 .compare .actions .secondary{font-size:clamp(14px,4vw,17px);white-space:nowrap}
+.compareActions .primary{min-width:0;white-space:nowrap}
 .compare .actions .secondary .ico{width:17px}
 .pairs{width:100%;display:grid;gap:7px;--vh:100vh;
   --sq:min(24vw,125px,max(62px,calc((var(--vh) - 288px - var(--safe) - var(--base)) / var(--n))))}
@@ -241,7 +242,7 @@ canvas,#ghost{width:100%;height:100%;position:absolute;top:0;left:0;z-index:1}
 @media(max-width:350px){
   :root{--nav:calc(69px + var(--base))}
   .bar{gap:5px}.mapbar{padding-left:3%;padding-right:3%}.mapbar .zone{gap:4px;padding:0 8px}.counter{min-width:54px;font-size:16px;padding:0 9px 0 4px}
-  .meter{font-size:12px}.tabs button{font-size:13px}.actions .primary,.actions .secondary{font-size:16px}
+  .meter{font-size:12px}.tabs button{font-size:13px}.actions .primary,.actions .secondary{font-size:16px}.compareActions .primary,.compareActions .secondary{font-size:14px}
   .sheet .row{gap:5px;font-size:14px}.sheet .row small{font-size:11px}.prize{gap:8px}.prize b{font-size:16px}
 }
 @media(max-height:600px){

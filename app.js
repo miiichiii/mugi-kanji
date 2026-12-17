@@ -244,7 +244,7 @@
   function resetQuestion(resume=false){
     const q=question();
     game.review=!!data.hard[q.id]; game.wrong=false; game.phase='answer'; game.trace=false; game.model=false;
-    game.pending=null; game.cancelPending=null; game.verdicts=null;
+    game.pending=null; game.cancelPending=null; game.verdicts=null; game.affirmed=false;
     if(q.type==='write'){
       const stored=resume && data.ink?.id===q.id?data.ink:null;
       game.pages=Array.isArray(stored?.pages)&&stored.pages.length===Array.from(q.answer).length?stored.pages:Array.from(q.answer,()=>[]);
@@ -477,11 +477,20 @@
     }catch(_){}
     return {ok:false,reason:'unavailable',stroke:null};
   }
-  function freePassed(){
+  function freeReviewed(){
     return game.phase==='compare'&&!game.trace&&!game.pending&&
       game.verdicts?.length===Array.from(question().answer).length&&
-      game.verdicts.every((v,i)=>v.ok&&v.actual===game.pages[i].length);
+      game.pages?.every(page=>page.length>0)&&
+      game.verdicts.every((v,i)=>v&&typeof v.ok==='boolean'&&v.actual===game.pages[i].length);
   }
+  function freePassed(){ return freeReviewed()&&game.verdicts.every(v=>v.ok); }
+  function canAffirmWriting(){
+    // This is a human override for a finished free-writing review, never an
+    // escape hatch for blank ink, unavailable judging, tracing, or stale UI.
+    return freeReviewed()&&!game.affirmed&&game.verdicts.some(v=>!v.ok)&&
+      game.verdicts.every(v=>v.ok||['empty','short','count','direction','order','shape'].includes(v.reason));
+  }
+  function affirmedWriting(){ return game.affirmed&&freeReviewed(); }
   function submitWriting(){
     if(game?.phase!=='answer'||game.trace||game.pending||question().type!=='write')return;
     const missing=game.pages.findIndex(p=>!p.length);
@@ -526,8 +535,16 @@
             ${verdict}</div>`;
         })}
       </div>
-      <div class="actions">${n>1||ok||unavailable?btn('rewrite',I('repeat')+(n===1?'書き直す':'ぜんぶ書き直す'),'secondary'):''}
+      <div class="actions compareActions">${n>1||ok||unavailable||canAffirmWriting()?btn('rewrite',I('repeat')+(n===1?'書き直す':'ぜんぶ書き直す'),'secondary'):''}
+      ${canAffirmWriting()?btn('affirm','丸にする','primary','判定結果を正解にしてつぎへ'):''}
       ${ok?btn('pass','つぎへ'+I('next'),'primary'):btn('skip',I('flag')+'あとで','quiet')}</div>`;
+  }
+  function affirmWriting(){
+    if(!canAffirmWriting())return;
+    // A parent who affirms a false negative gets the same clean success state
+    // as a later correct retry, including removal from the hard list.
+    game.affirmed=true;game.wrong=false;delete data.hard[question().id];
+    advance(true);
   }
   function rewrite(index){
     if(game.phase!=='compare')return;
@@ -580,7 +597,7 @@
     if(passed){
       // The results screen alone is not a pass. Tracing has a separate gate.
       const traced=q.type==='write'&&g.phase==='answer'&&g.trace&&!g.pending&&Array.from(q.answer).every((_,j)=>pageDone(j));
-      if(q.type==='write'?(!traced&&!freePassed()):g.phase!=='ok')return;
+      if(q.type==='write'?(!traced&&!freePassed()&&!affirmedWriting()):g.phase!=='ok')return;
       data.done[q.id]=(data.done[q.id]||0)+1;
       if(g.review&&!g.wrong)delete data.hard[q.id];
       g.chain++;
@@ -683,6 +700,7 @@
         if(!game.pending&&Array.from(question().answer).every((_,j)=>pageDone(j)))advance(true);
         break;
       case 'compare':submitWriting();break;
+      case 'affirm':affirmWriting();break;
       case 'redo':rewrite(i);break;
       case 'rewrite':rewrite();break;
       case 'restart':
